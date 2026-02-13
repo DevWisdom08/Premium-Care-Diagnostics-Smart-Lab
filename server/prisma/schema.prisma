@@ -1,0 +1,102 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  STAFF
+  PATIENT
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id            String         @id @default(uuid())
+  name          String
+  email         String         @unique
+  password      String
+  role          Role           @default(PATIENT)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  appointments  Appointment[]
+  notifications Notification[]
+  // auditLogs     AuditLog[] // Removing relation for flexibility
+}
+
+model Test {
+  id             String        @id @default(uuid())
+  name           String
+  price          Decimal
+  preparation    String?
+  turnaroundTime String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  appointments   Appointment[]
+}
+
+model Appointment {
+  id        String            @id @default(uuid())
+  userId    String
+  testId    String
+  date      DateTime
+  status    AppointmentStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  user      User              @relation(fields: [userId], references: [id])
+  test      Test              @relation(fields: [testId], references: [id])
+  payment   Payment?
+  result    Result?
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  appointmentId String        @unique
+  amount        Decimal
+  status        PaymentStatus @default(PENDING)
+  reference     String        @unique
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  appointment   Appointment   @relation(fields: [appointmentId], references: [id])
+}
+
+model Result {
+  id            String      @id @default(uuid())
+  appointmentId String      @unique
+  fileUrl       String
+  uploadedAt    DateTime    @default(now())
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String // EMAIL, SMS
+  message   String
+  status    String // SENT, FAILED
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  action      String
+  performedBy String
+  details     String?
+  timestamp   DateTime @default(now())
+}
